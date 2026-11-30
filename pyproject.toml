@@ -34,7 +34,7 @@ Issues = "https://github.com/LedFx/pyfastnoiselite-ledfx/issues"
 Upstream = "https://github.com/tizilogic/PyFastNoiseLite"
 
 [dependency-groups]
-wheel-build = ["cibuildwheel[uv]==4.2.1"]
+wheel-build = ["cibuildwheel[uv]==4.3.5"]
 test = ["pytest"]
 
 [tool.setuptools.packages.find]
