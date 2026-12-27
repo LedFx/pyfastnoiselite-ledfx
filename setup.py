@@ -32,7 +32,14 @@ extension = Extension(
 setup(
     ext_modules=cythonize(
         [extension],
-        compiler_directives={"language_level": 3, "embedsignature": True},
+        compiler_directives={
+            "language_level": 3,
+            "embedsignature": True,
+            # An instance holds plain numbers and no buffers, and the tables of
+            # FastNoiseLite are constant: settings changed while another thread
+            # generates give odd noise, not a crash.
+            "freethreading_compatible": True,
+        },
     ),
     options={"bdist_wheel": {"py_limited_api": "cp311"}} if LIMITED_API else {},
 )
