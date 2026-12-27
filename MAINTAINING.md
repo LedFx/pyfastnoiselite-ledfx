@@ -1,7 +1,7 @@
 # Maintaining pyfastnoiselite-ledfx
 
 This is a fork of [tizilogic/PyFastNoiseLite](https://github.com/tizilogic/PyFastNoiseLite)
-with a stable-ABI build, armv7l wheels and CI on top. It wraps
+with a stable-ABI build, free-threaded and armv7l wheels and CI on top. It wraps
 [FastNoise Lite](https://github.com/Auburn/FastNoiseLite), vendored as the git
 submodule `ext/FastNoise`.
 
@@ -12,7 +12,7 @@ submodule `ext/FastNoise`.
 | GitHub Actions, uv.lock, Python deps | Renovate, from the org preset `github>LedFx/renovate-config`. Non-majors automerge on green CI after 14 days; majors wait 30 days and need a person. | Renovate; majors reviewed by a maintainer |
 | FastNoise Lite | Renovate's git-submodules manager on `ext/FastNoise`. Never automerged: it changes the compiled wheel, and possibly the noise LedFx renders. | Maintainer reviews |
 | Upstream fork | Renovate bumps the marker below when `tizilogic/PyFastNoiseLite` moves. The PR is the prompt to review upstream. | Maintainer reviews |
-| New Python releases | Nothing to rebuild: the `cp311-abi3` wheels already install on new CPython versions. Add the version to `[tool.cibuildwheel] build` so CI tests it. | Maintainer |
+| New Python releases | Nothing to rebuild: the `cp311-abi3` wheels already install on new CPython versions. Add the version to `[tool.cibuildwheel] build` so CI tests it. A new free-threaded version can't use them: add its `cp3XXt-*` entry too and release with a `feat:` title. | Maintainer |
 | New NumPy releases | Weekly scheduled CI builds and tests every wheel against the newest NumPy. | Whoever sees the red run |
 | Workflow security and lint | Shared prek hooks (including actionlint and zizmor) before builds; standalone zizmor also runs weekly. | CI and autofix.ci |
 
@@ -118,10 +118,10 @@ These live in GitHub, not in this repo. Renovate's automerge relies on them:
 ## Supported versions
 
 CPython 3.11+ and NumPy >= 1.23.2. CI tests the abi3 wheels on CPython
-3.11 through 3.15 (including the 3.15 release candidates). When a CPython
-version reaches end of life,
-drop it from `[tool.cibuildwheel] build`. When 3.11 goes, raise
-`requires-python`, `Py_LIMITED_API` in `setup.py` and the `py_limited_api` tag
-together. Also raise the NumPy floor to the first release with wheels for the
-new oldest Python. The `numpy_oldest` CI job reads that floor from
+3.11 through 3.15 (including the 3.15 release candidates), and the
+free-threaded wheels on 3.14t and 3.15t. When a CPython version reaches end of
+life, drop it and its `t` entry from `[tool.cibuildwheel] build`. When 3.11
+goes, raise `requires-python`, `Py_LIMITED_API` in `setup.py` and the
+`py_limited_api` tag together. Also raise the NumPy floor to the first release
+with wheels for the new oldest Python. The `numpy_oldest` CI job reads that floor from
 pyproject.toml.
