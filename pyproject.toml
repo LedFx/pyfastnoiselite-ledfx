@@ -36,6 +36,8 @@ Upstream = "https://github.com/tizilogic/PyFastNoiseLite"
 
 [dependency-groups]
 wheel-build = ["cibuildwheel[uv]==4.3.5"]
+# hk's ruff step runs this one, from uv.lock.
+dev = ["ruff==0.16.10"]
 test = ["pytest"]
 
 [tool.setuptools.packages.find]
