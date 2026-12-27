@@ -6,7 +6,8 @@ from setuptools import Extension, setup
 
 # Build against the stable ABI so one wheel per platform covers CPython 3.11+.
 # 3.11 is the first version whose limited API has the buffer protocol that
-# typed memoryviews need. Free-threaded builds have no stable ABI.
+# typed memoryviews need. Free-threaded Python can't load that wheel: 3.14 has no
+# stable ABI, and this build doesn't use the new one of 3.15 (abi3t).
 LIMITED_API = not sysconfig.get_config_var("Py_GIL_DISABLED")
 
 # -g0 drops the debug info that CPython's default CFLAGS add: the wheel is
@@ -32,7 +33,13 @@ extension = Extension(
 setup(
     ext_modules=cythonize(
         [extension],
-        compiler_directives={"language_level": 3, "embedsignature": True},
+        compiler_directives={
+            "language_level": 3,
+            "embedsignature": True,
+            # Instances lock themselves (InstanceLock) and the tables of
+            # FastNoiseLite are constant.
+            "freethreading_compatible": True,
+        },
     ),
     options={"bdist_wheel": {"py_limited_api": "cp311"}} if LIMITED_API else {},
 )

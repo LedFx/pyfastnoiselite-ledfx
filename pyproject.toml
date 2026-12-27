@@ -20,6 +20,7 @@ classifiers = [
     "Operating System :: OS Independent",
     "Programming Language :: Cython",
     "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: Free Threading :: 3 - Stable",
     "Topic :: Multimedia :: Graphics",
 ]
 keywords = ["noise", "simplex", "perlin", "procedural", "fastnoise"]
@@ -45,8 +46,9 @@ where = ["src"]
 [tool.cibuildwheel]
 build-frontend = "build[uv]"
 # One cp311-abi3 wheel per platform; cibuildwheel reuses it for the later
-# versions and only runs the tests there.
-build = ["cp311-*", "cp312-*", "cp313-*", "cp314-*", "cp315-*"]
+# versions and only runs the tests there. Free-threaded Python can't load it, so
+# each cp3XXt entry builds a wheel of its own.
+build = ["cp311-*", "cp312-*", "cp313-*", "cp314-*", "cp315-*", "cp314t-*", "cp315t-*"]
 skip = ["*-win32", "*-manylinux_i686", "*-musllinux_i686"]
 test-groups = ["test"]
 test-command = "pytest {project}/tests"

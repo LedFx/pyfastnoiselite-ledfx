@@ -3,7 +3,8 @@
 >
 > **Why this fork exists:**
 > - The original project is sporadically active, and its 0.0.7 release has no Python 3.14 wheels and no sdist on PyPI
-> - We build against the CPython stable ABI, so one wheel per platform covers Python 3.11 and every later release
+> - We build against the CPython stable ABI, so one wheel per platform covers standard (GIL-enabled) Python 3.11 and every later release
+> - We publish wheels for free-threaded Python 3.14 and 3.15
 > - We ship armv7l wheels for 32-bit Raspberry Pi OS
 > - LedFx depends on pyfastnoiselite and needs a reliable, up-to-date release
 >
@@ -22,12 +23,13 @@ A Cython wrapper for Auburn's [FastNoise Lite](https://github.com/Auburn/FastNoi
 pip install pyfastnoiselite-ledfx
 ```
 
-Binary wheels are published for CPython 3.11+ on Windows (x86_64), macOS (x86_64, arm64) and Linux glibc/musl (x86_64, aarch64, armv7l). Building from the sdist needs a C++11 compiler.
+Binary wheels are published for CPython 3.11+ and free-threaded CPython 3.14 and 3.15 on Windows (x86_64), macOS (x86_64, arm64) and Linux glibc/musl (x86_64, aarch64, armv7l). Building from the sdist needs a C++11 compiler.
 
 The abi3 wheels target standard (GIL-enabled) CPython. Free-threaded Python
-requires a separate source build. On 32-bit Raspberry Pi OS, NumPy may also
-need a distribution-provided package or a source build because PyPI does not
-provide NumPy ARMv7 wheels.
+3.14 and 3.15 can't load them, so each version has its own wheels, and importing
+them leaves the GIL off. There are no wheels for free-threaded 3.13. On 32-bit
+Raspberry Pi OS, NumPy may need a distribution-provided package or a source
+build because PyPI does not provide NumPy ARMv7 wheels.
 
 The distribution is renamed but the import name is unchanged, so it is a drop-in replacement for `pyfastnoiselite`. Don't install both: they provide the same module.
 
@@ -63,7 +65,7 @@ print(noise.gen_from_coords(coords))
 
 For many points, `gen_from_coords` is much faster than calling `get_noise` in a Python loop. It takes a `float32` array of shape `(2, N)` or `(3, N)` (read-only arrays and views are fine) and returns a `float32` array of shape `(N,)`.
 
-For batches of 1024 points or more, `gen_from_coords` releases the GIL, so separate `FastNoiseLite` instances can generate in parallel threads. Don't change an instance's settings from another thread while it is generating.
+For batches of 1024 points or more, `gen_from_coords` releases the GIL, so separate `FastNoiseLite` instances can generate in parallel threads. Sharing one instance between threads is safe, but settings changed by several threads mix. A batch uses the settings it started with. Don't write to its `coords` array from another thread while it is generating.
 
 ## License
 
