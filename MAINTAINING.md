@@ -83,7 +83,7 @@ git submodule update --init
 mise install
 mise run check
 uv build
-uv venv
+uv venv --clear
 uv pip install dist/*.whl --group test
 uv run --no-project pytest tests
 ```
