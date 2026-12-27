@@ -9,12 +9,13 @@ submodule `ext/FastNoise`.
 
 | What | How | Who acts |
 | --- | --- | --- |
-| GitHub Actions, uv.lock, Python deps | Renovate, from the org preset `github>LedFx/renovate-config`. Non-majors automerge on green CI after 14 days; majors wait 30 days and need a person. | Renovate; majors reviewed by a maintainer |
+| GitHub Actions, uv.lock, Python deps, the tools in mise.toml | Renovate, from the org preset `github>LedFx/renovate-config`. Non-majors automerge on green CI after 14 days; majors wait 30 days and need a person. | Renovate; majors reviewed by a maintainer |
 | FastNoise Lite | Renovate's git-submodules manager on `ext/FastNoise`. Never automerged: it changes the compiled wheel, and possibly the noise LedFx renders. | Maintainer reviews |
 | Upstream fork | Renovate bumps the marker below when `tizilogic/PyFastNoiseLite` moves. The PR is the prompt to review upstream. | Maintainer reviews |
 | New Python releases | Nothing to rebuild: the `cp311-abi3` wheels already install on new CPython versions. Add the version to `[tool.cibuildwheel] build` so CI tests it. A new free-threaded version can't use them: add its `cp3XXt-*` entry too and release with a `feat:` title. | Maintainer |
 | New NumPy releases | Weekly scheduled CI builds and tests every wheel against the newest NumPy. | Whoever sees the red run |
-| Workflow security and lint | Shared prek hooks (including actionlint and zizmor) before builds; standalone zizmor also runs weekly. | CI and autofix.ci |
+| Shared checks | Renovate bumps the commit of [LedFx/.github](https://github.com/LedFx/.github) in `hk.pkl` and `autofix.yml`. Never automerged: what is there runs in every LedFx repository. | Maintainer reviews |
+| Workflow security and lint | hk (ruff, actionlint, zizmor, ...) before builds; standalone zizmor also runs weekly. | CI and autofix.ci |
 
 ## Output must not drift
 
@@ -79,14 +80,17 @@ submodule; users building the sdist need a C++11 compiler but no Git checkout.
 
 ```sh
 git submodule update --init
-uvx prek==0.5.3 run --all-files
+mise install
+mise run check
 uv build
-uv venv
+uv venv --clear
 uv pip install dist/*.whl --group test
 uv run --no-project pytest tests
 ```
 
-The hook set matches CI and the shared LedFx autofix workflow. Upstream
+[mise](https://mise.jdx.dev) provides the tools. `mise run check` runs the hk
+checks of CI's lint job, and the shared LedFx autofix workflow runs the same
+ones with their fixes. The README says what to do without mise. Upstream
 submodule files are excluded from linting. Lint failures prevent expensive
 wheel builds; the notification workflow uses trusted default-branch code only.
 

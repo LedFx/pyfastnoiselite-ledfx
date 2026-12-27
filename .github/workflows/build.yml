@@ -35,9 +35,11 @@ jobs:
           # version-scope diffs PRs against origin/main: merge refs carry no
           # parents without full history.
           fetch-depth: 0
-      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
         with:
-          enable-cache: false
+          version: 2026.12.7
+          install_args: uv
+          cache: false
       - id: wheels
         uses: LedFx/release-ci/actions/plan@f95668c5d2394bf64c8084575a1596527c96ac23 # v0.4.4
       - id: version_scope
@@ -48,7 +50,7 @@ jobs:
             version.txt
 
   lint:
-    name: Lint (prek)
+    name: Lint
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -57,10 +59,14 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: j178/prek-action@4e14d07f9231acabce116ccfca13b13dd9755ece # v3.0.0
+      - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
         with:
-          prek-version: "v0.6.0"
-          extra-args: --all-files
+          version: 2026.12.7
+          cache: false
+      # Or a missing macOS or Windows entry would first show in a wheel job,
+      # perhaps a release's.
+      - run: mise lock --check --platform linux-x64,linux-arm64,macos-arm64,macos-x64,windows-x64
+      - run: mise run check
       - name: Shared publication wiring contracts
         run: python3 ci/test_shared_release.py
 
@@ -87,9 +93,11 @@ jobs:
         with:
           platforms: arm
 
-      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
         with:
-          enable-cache: false
+          version: 2026.12.7
+          install_args: uv
+          cache: false
       - name: Build and test wheels
         shell: bash
         env:
@@ -132,9 +140,11 @@ jobs:
           python3 -c 'import json, pathlib; assert json.loads(pathlib.Path(".release-please-manifest.json").read_text())["."] == pathlib.Path("version.txt").read_text().strip()'
 
       - name: Install uv
-        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
         with:
-          enable-cache: false # output is published; don't restore a cache
+          version: 2026.12.7
+          install_args: uv
+          cache: false # output is published; don't restore a cache
 
       # `uv build` builds the sdist, then a wheel *from* the sdist, so a file
       # missing from MANIFEST.in fails here instead of on a user's machine.
@@ -177,9 +187,11 @@ jobs:
           submodules: true
 
       - name: Install uv
-        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
         with:
-          enable-cache: false
+          version: 2026.12.7
+          install_args: uv
+          cache: false
 
       - name: Build and install with the oldest NumPy
         run: |

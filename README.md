@@ -67,6 +67,46 @@ For many points, `gen_from_coords` is much faster than calling `get_noise` in a 
 
 For batches of 1024 points or more, `gen_from_coords` releases the GIL, so separate `FastNoiseLite` instances can generate in parallel threads. Sharing one instance between threads is safe, but settings changed by several threads mix. A batch uses the settings it started with. Don't write to its `coords` array from another thread while it is generating.
 
+## Development
+
+Building needs a C++11 compiler and the FastNoise Lite submodule:
+
+```sh
+git submodule update --init
+```
+
+With [uv](https://docs.astral.sh/uv/) alone:
+
+```sh
+uv sync --group test --group dev         # builds the extension
+uv run pytest tests                      # the tests
+uv run ruff check --fix                  # lint
+```
+
+CI runs the other checks (actionlint, zizmor, ...), and autofix.ci commits what
+it can repair to your pull request.
+
+To run all of them yourself, install [mise](https://mise.jdx.dev). It provides
+uv and the other tools, in the versions that CI uses:
+
+```sh
+mise install
+mise run setup                           # the same uv sync as above
+mise run check                           # ruff, actionlint, zizmor, ...
+mise run fix                             # repairs what can be repaired
+mise run test                            # the same pytest as above
+mise exec -- hk install --mise           # optional: git checks each commit
+```
+
+The checks run in [hk](https://hk.jdx.dev), which has no build for Intel Macs.
+There, `check` and `fix` don't work: use the uv commands, and leave the other
+checks to CI.
+
+PR titles follow [Conventional Commits](https://www.conventionalcommits.org/);
+releases are cut by release-please. See
+[MAINTAINING.md](https://github.com/LedFx/pyfastnoiselite-ledfx/blob/main/MAINTAINING.md)
+for releases, dependency updates and upstream syncs.
+
 ## License
 
 This project is licensed under the [MIT license](LICENSE). FastNoise Lite is also MIT licensed.

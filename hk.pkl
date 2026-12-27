@@ -1,0 +1,7 @@
+amends "hk:/git/github.com/LedFx/.github@40b4482e7427546a9646de5610f90c3120373cf9/hk/base.pkl"
+
+// The upstream submodule stays as it is.
+exclude = List("ext/FastNoise/**")
+// Python is linted only (pyproject.toml): the code inherited from upstream is
+// not reformatted.
+skip_steps = List("ruff-format")
