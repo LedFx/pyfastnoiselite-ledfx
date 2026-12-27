@@ -35,9 +35,8 @@ setup(
         compiler_directives={
             "language_level": 3,
             "embedsignature": True,
-            # An instance holds plain numbers and no buffers, and the tables of
-            # FastNoiseLite are constant: settings changed while another thread
-            # generates give odd noise, not a crash.
+            # Instances lock themselves (InstanceLock) and the tables of
+            # FastNoiseLite are constant.
             "freethreading_compatible": True,
         },
     ),

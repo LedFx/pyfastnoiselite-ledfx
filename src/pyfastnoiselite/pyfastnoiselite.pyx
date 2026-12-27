@@ -13,7 +13,7 @@ cimport cython
 from cython.operator cimport dereference as deref
 from libcpp.memory cimport unique_ptr
 
-from .cppfastnoiselite cimport FastNoiseLitePy as _FNL
+from .cppfastnoiselite cimport FastNoiseLitePy as _FNL, InstanceLock as _InstanceLock
 # from .cppfastnoiselite cimport NoiseType as _NoiseType
 # from .cppfastnoiselite cimport RotationType3D as _RotationType3D
 # from .cppfastnoiselite cimport FractalType as _FractalType
@@ -104,8 +104,28 @@ cdef enum:
     _NOGIL_MIN_COORDS = 1024
 
 
+cdef inline int _read_int(_InstanceLock& lock, const int& setting) noexcept:
+    lock.lock()
+    cdef int value = setting
+    lock.unlock()
+    return value
+
+
+cdef inline float _read_float(_InstanceLock& lock, const float& setting) noexcept:
+    lock.lock()
+    cdef float value = setting
+    lock.unlock()
+    return value
+
+
+# Threads may share an instance: once it is constructed, whatever touches its
+# fields or the C++ object holds the lock, so that a setting and the state
+# derived from it change together. Nothing between lock() and unlock() may raise or call Python. On
+# ordinary Python the lock is empty, where cython.critical_section would still
+# make get_noise about 10% slower.
 cdef class FastNoiseLite:
     cdef unique_ptr[_FNL] thisptr
+    cdef _InstanceLock _lock
     cdef int _seed
     cdef int _fractal_octaves
     cdef float _frequency
@@ -144,183 +164,213 @@ cdef class FastNoiseLite:
 
     @property
     def seed(self):
-        return self._seed
+        return _read_int(self._lock, self._seed)
 
     @seed.setter
     def seed(self, seed):
         self._set_seed(seed)
 
     cdef void _set_seed(self, int seed):
+        self._lock.lock()
         self._seed = seed
         deref(self.thisptr).SetSeed(seed)
+        self._lock.unlock()
 
     @property
     def frequency(self):
-        return self._frequency
+        return _read_float(self._lock, self._frequency)
 
     @frequency.setter
     def frequency(self, frequency):
         self._set_freq(frequency)
 
     cdef void _set_freq(self, float f):
+        self._lock.lock()
         self._frequency = f
         deref(self.thisptr).SetFrequency(f)
+        self._lock.unlock()
 
     @property
     def noise_type(self):
-        return NoiseType(self._noise_type)
+        return NoiseType(_read_int(self._lock, self._noise_type))
 
     @noise_type.setter
     def noise_type(self, noise_type):
         self._set_noise_type(NoiseType(noise_type).value)
 
     cdef void _set_noise_type(self, int noise_type):
+        self._lock.lock()
         self._noise_type = noise_type
         deref(self.thisptr).SetNoiseTypePy(noise_type)
+        self._lock.unlock()
 
     @property
     def rotation_type_3d(self):
-        return RotationType3D(self._rotation_type_3d)
+        return RotationType3D(_read_int(self._lock, self._rotation_type_3d))
 
     @rotation_type_3d.setter
     def rotation_type_3d(self, rotation_type_3d):
         self._set_rotation_type_3d(RotationType3D(rotation_type_3d).value)
 
     cdef void _set_rotation_type_3d(self, int rotation_type_3d):
+        self._lock.lock()
         self._rotation_type_3d = rotation_type_3d
         deref(self.thisptr).SetRotationType3DPy(rotation_type_3d)
+        self._lock.unlock()
 
     @property
     def fractal_type(self):
-        return FractalType(self._fractal_type)
+        return FractalType(_read_int(self._lock, self._fractal_type))
 
     @fractal_type.setter
     def fractal_type(self, fractal_type):
         self._set_fractal_type(FractalType(fractal_type).value)
 
     cdef void _set_fractal_type(self, int fractal_type):
+        self._lock.lock()
         self._fractal_type = fractal_type
         deref(self.thisptr).SetFractalTypePy(fractal_type)
+        self._lock.unlock()
 
     @property
     def fractal_octaves(self):
-        return self._fractal_octaves
+        return _read_int(self._lock, self._fractal_octaves)
 
     @fractal_octaves.setter
     def fractal_octaves(self, fractal_octaves):
         self._set_fractal_octaves(fractal_octaves)
 
     cdef void _set_fractal_octaves(self, int octaves):
+        self._lock.lock()
         self._fractal_octaves = octaves
         deref(self.thisptr).SetFractalOctaves(octaves)
+        self._lock.unlock()
 
     @property
     def fractal_lacunarity(self):
-        return self._fractal_lacunarity
+        return _read_float(self._lock, self._fractal_lacunarity)
 
     @fractal_lacunarity.setter
     def fractal_lacunarity(self, lacunarity):
         self._set_fractal_lacunarity(lacunarity)
 
     cdef void _set_fractal_lacunarity(self, float lacunarity):
+        self._lock.lock()
         self._fractal_lacunarity = lacunarity
         deref(self.thisptr).SetFractalLacunarity(lacunarity)
+        self._lock.unlock()
 
     @property
     def fractal_gain(self):
-        return self._fractal_gain
+        return _read_float(self._lock, self._fractal_gain)
 
     @fractal_gain.setter
     def fractal_gain(self, gain):
         self._set_fractal_gain(gain)
 
     cdef void _set_fractal_gain(self, float gain):
+        self._lock.lock()
         self._fractal_gain = gain
         deref(self.thisptr).SetFractalGain(gain)
+        self._lock.unlock()
 
     @property
     def fractal_weighted_strength(self):
-        return self._fractal_weighted_strength
+        return _read_float(self._lock, self._fractal_weighted_strength)
 
     @fractal_weighted_strength.setter
     def fractal_weighted_strength(self, strength):
         self._set_fractal_weighted_strength(strength)
 
     cdef void _set_fractal_weighted_strength(self, float strength):
+        self._lock.lock()
         self._fractal_weighted_strength = strength
         deref(self.thisptr).SetFractalWeightedStrength(strength)
+        self._lock.unlock()
 
     @property
     def fractal_ping_pong_strength(self):
-        return self._fractal_ping_pong_strength
+        return _read_float(self._lock, self._fractal_ping_pong_strength)
 
     @fractal_ping_pong_strength.setter
     def fractal_ping_pong_strength(self, strength):
         self._set_fractal_ping_pong_strength(strength)
 
     cdef void _set_fractal_ping_pong_strength(self, float strength):
+        self._lock.lock()
         self._fractal_ping_pong_strength = strength
         deref(self.thisptr).SetFractalPingPongStrength(strength)
+        self._lock.unlock()
 
     @property
     def cellular_distance_function(self):
-        return CellularDistanceFunction(self._cellular_distance_function)
+        return CellularDistanceFunction(_read_int(self._lock, self._cellular_distance_function))
 
     @cellular_distance_function.setter
     def cellular_distance_function(self, func):
         self._set_cellular_distance_function(CellularDistanceFunction(func).value)
 
     cdef void _set_cellular_distance_function(self, int func):
+        self._lock.lock()
         self._cellular_distance_function = func
         deref(self.thisptr).SetCellularDistanceFunctionPy(func)
+        self._lock.unlock()
 
     @property
     def cellular_return_type(self):
-        return CellularReturnType(self._cellular_return_type)
+        return CellularReturnType(_read_int(self._lock, self._cellular_return_type))
 
     @cellular_return_type.setter
     def cellular_return_type(self, return_type):
         self._set_cellular_return_type(CellularReturnType(return_type).value)
 
     cdef void _set_cellular_return_type(self, int return_type):
+        self._lock.lock()
         self._cellular_return_type = return_type
         deref(self.thisptr).SetCellularReturnTypePy(return_type)
+        self._lock.unlock()
 
     @property
     def cellular_jitter(self):
-        return self._cellular_jitter_modifier
+        return _read_float(self._lock, self._cellular_jitter_modifier)
 
     @cellular_jitter.setter
     def cellular_jitter(self, jitter):
         self._set_cellular_jitter(jitter)
 
     cdef void _set_cellular_jitter(self, float jitter):
+        self._lock.lock()
         self._cellular_jitter_modifier = jitter
         deref(self.thisptr).SetCellularJitter(jitter)
+        self._lock.unlock()
 
     @property
     def domain_warp_type(self):
-        return DomainWarpType(self._domain_warp_type)
+        return DomainWarpType(_read_int(self._lock, self._domain_warp_type))
 
     @domain_warp_type.setter
     def domain_warp_type(self, warp_type):
         self._set_domain_warp_type(DomainWarpType(warp_type).value)
 
     cdef void _set_domain_warp_type(self, int warp_type):
+        self._lock.lock()
         self._domain_warp_type = warp_type
         deref(self.thisptr).SetDomainWarpTypePy(warp_type)
+        self._lock.unlock()
 
     @property
     def domain_warp_amp(self):
-        return self._domain_warp_amp
+        return _read_float(self._lock, self._domain_warp_amp)
 
     @domain_warp_amp.setter
     def domain_warp_amp(self, amp):
         self._set_domain_warp_amp(amp)
 
     cdef void _set_domain_warp_amp(self, float amp):
+        self._lock.lock()
         self._domain_warp_amp = amp
         deref(self.thisptr).SetDomainWarpAmp(amp)
+        self._lock.unlock()
 
     def get_noise(self, x, y, z=None):
         if z is None:
@@ -328,10 +378,16 @@ cdef class FastNoiseLite:
         return self._get_noise_3d(x, y, z)
 
     cdef float _get_noise_2d(self, float x, float y):
-        return deref(self.thisptr).GetNoise(x, y)
+        self._lock.lock()
+        cdef float noise = deref(self.thisptr).GetNoise(x, y)
+        self._lock.unlock()
+        return noise
 
     cdef float _get_noise_3d(self, float x, float y, float z):
-        return deref(self.thisptr).GetNoise(x, y, z)
+        self._lock.lock()
+        cdef float noise = deref(self.thisptr).GetNoise(x, y, z)
+        self._lock.unlock()
+        return noise
 
     # TODO: Find a way to implement DomainWarp functions
     #    void DomainWarp(float, float)
@@ -341,9 +397,10 @@ cdef class FastNoiseLite:
         """Noise for each column of a float32 array of shape (2, N) or (3, N).
 
         Returns a float32 array of shape (N,). The GIL is released while
-        generating large batches, so separate instances can run in parallel
-        threads. Don't change settings on an instance from another thread
-        while it is generating.
+        generating large batches, so calls can run in parallel threads. A batch
+        uses the settings the instance had when it started; settings changed
+        meanwhile apply from the next call. Don't write to coords from another
+        thread while it is generating.
         """
         cdef Py_ssize_t num_components = coords.shape[0]
         cdef Py_ssize_t num_coords = coords.shape[1]
@@ -355,14 +412,18 @@ cdef class FastNoiseLite:
 
         result = np.empty(num_coords, dtype=np.float32)
         cdef float[::1] out = result
-        cdef _FNL* fnl = self.thisptr.get()
+        # A copy, so that a setter in another thread can't change this batch
+        cdef _FNL fnl
+        self._lock.lock()
+        fnl = deref(self.thisptr)
+        self._lock.unlock()
         # Releasing the GIL costs a re-acquire that can wait on other threads,
         # so only do it when there is enough work to be worth it.
         if num_coords >= _NOGIL_MIN_COORDS:
             with nogil:
-                _fill(fnl, coords, out)
+                _fill(&fnl, coords, out)
         else:
-            _fill(fnl, coords, out)
+            _fill(&fnl, coords, out)
         return result
 
 

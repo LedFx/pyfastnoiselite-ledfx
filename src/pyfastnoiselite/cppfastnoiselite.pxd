@@ -91,6 +91,10 @@ cdef extern from 'Cpp/FastNoiseLite.h':
 
 
 cdef extern from 'FastNoiseLitePy.h' nogil:
+    cdef cppclass InstanceLock:
+        void lock() noexcept
+        void unlock() noexcept
+
     cdef cppclass FastNoiseLitePy:
         FastNoiseLitePy() except +
         void SetSeed(int)
