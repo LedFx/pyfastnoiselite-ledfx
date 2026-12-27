@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.0](https://github.com/LedFx/pyfastnoiselite-ledfx/compare/v0.0.10...v0.1.0) (2026-12-27)
+
+
+### Features
+
+* publish wheels for free-threaded Python 3.14 and 3.15 ([#36](https://github.com/LedFx/pyfastnoiselite-ledfx/issues/36)) ([21b36c6](https://github.com/LedFx/pyfastnoiselite-ledfx/commit/21b36c68b74cea64d4a3e5993ba14e8d011487c2))
+
 ## [0.0.10](https://github.com/LedFx/pyfastnoiselite-ledfx/compare/v0.0.9...v0.0.10) (2026-12-16)
 
 
