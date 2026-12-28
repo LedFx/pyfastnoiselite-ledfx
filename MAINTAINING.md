@@ -60,6 +60,11 @@ release-please maintains a release PR with `CHANGELOG.md`, `version.txt` and
 The `simple` strategy manages release bookkeeping; setuptools-scm still derives
 the actual package version from Git tags, so no static Python version is added.
 
+With the
+[merge queue](https://github.com/LedFx/.github/blob/main/docs/merge-queue.md),
+add that PR when the queue is empty: what is queued ahead of it would be in the
+release but not in its notes.
+
 Merging that PR creates a `vX.Y.Z` tag and a draft GitHub release using the
 LedFx automation app. Its token lets the tag trigger `build.yml` (a tag made
 with `GITHUB_TOKEN` would not trigger another workflow). The tag must point to
@@ -103,8 +108,18 @@ These live in GitHub, not in this repo. Renovate's automerge relies on them:
 
 - Ruleset `main`: changes go through PRs (no approval needed), no force pushes
   or deletion. `CI passed` and `Conventional PR title` are required from GitHub
-  Actions; `CI passed` waits for every lint, build and test job. Repo admins can
-  bypass it on a PR.
+  Actions. Repo admins can bypass it on a PR. Never rename `CI passed`; add new
+  gating jobs to its `needs`, each with a plan output of its own name. It is
+  green only when every job the plan asked for succeeded.
+- [Merge queue](https://github.com/LedFx/.github/blob/main/docs/merge-queue.md):
+  with it on `main`, a green PR is added to the queue (**Merge when ready**)
+  and merges once both required checks pass there too. A PR's own checks stay
+  the full test. The queue runs less: lint, and the Linux x86_64 and Windows
+  wheels with their tests, so it doesn't wait for macOS runners. The push to
+  `main` of a commit the queue tested runs what it left out: the other wheels,
+  the sdist and the oldest NumPy. So a failure there shows on `main`, after the
+  merge. A release PR that changes only the version and changelog builds no
+  wheels on `main`.
 - Squash-merge PRs with their title as the commit subject so release-please
   sees the checked Conventional Commit title.
 - The LedFx automation app is installed for all org repositories with contents,
