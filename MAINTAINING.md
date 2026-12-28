@@ -113,13 +113,15 @@ These live in GitHub, not in this repo. Renovate's automerge relies on them:
   green only when every job the plan asked for succeeded.
 - [Merge queue](https://github.com/LedFx/.github/blob/main/docs/merge-queue.md):
   with it on `main`, a green PR is added to the queue (**Merge when ready**)
-  and merges once both required checks pass there too. A PR's own checks stay
-  the full test. The queue runs less: lint, and the Linux x86_64 and Windows
-  wheels with their tests, so it doesn't wait for macOS runners. The push to
-  `main` of a commit the queue tested runs what it left out: the other wheels,
-  the sdist and the oldest NumPy. So a failure there shows on `main`, after the
-  merge. A release PR that changes only the version and changelog builds no
-  wheels on `main`.
+  and merges once both required checks pass there too. A PR's own checks are
+  the full test, except for a release (below). The queue runs less: lint, and
+  the Linux x86_64 and Windows wheels with their tests, so it doesn't wait for
+  macOS runners. The push to `main` of a commit the queue tested runs what it
+  left out: the other wheels, the sdist and the oldest NumPy. So a failure there
+  shows on `main`, after the merge.
+- A release PR that changes only the version and changelog builds no wheels, on
+  the PR, in the merge queue or on `main`, and neither does a change to the
+  changelog alone. The release's tag builds and tests them all.
 - Squash-merge PRs with their title as the commit subject so release-please
   sees the checked Conventional Commit title.
 - The LedFx automation app is installed for all org repositories with contents,
