@@ -15,7 +15,7 @@ submodule `ext/FastNoise`.
 | New Python releases | Nothing to rebuild: the `cp311-abi3` wheels already install on new CPython versions. Add the version to `[tool.cibuildwheel] build` so CI tests it. A new free-threaded version can't use them: add its `cp3XXt-*` entry too and release with a `feat:` title. | Maintainer |
 | New NumPy releases | Weekly scheduled CI builds and tests every wheel against the newest NumPy. | Whoever sees the red run |
 | Shared checks | Renovate bumps the commit of [LedFx/.github](https://github.com/LedFx/.github) in `hk.pkl` and `autofix.yml`. Never automerged: what is there runs in every LedFx repository. | Maintainer reviews |
-| Workflow security and lint | hk (ruff, actionlint, zizmor, ...) before builds; standalone zizmor also runs weekly. | CI and autofix.ci |
+| Workflow security and lint | hk (ruff, actionlint, zizmor, ...) on every PR and weekly; autofix.ci pushes what it can fix. | CI and autofix.ci |
 
 ## Output must not drift
 
@@ -68,6 +68,9 @@ the wheels and sdist, then publishes to PyPI through trusted publishing from
 the `pypi` environment, with attestations. Only after PyPI succeeds does CI
 attach the distributions to the draft and publish the GitHub release.
 Re-run failed jobs to retry a release.
+If the lint job names a fault in an action that became known after the tag, running it
+again doesn't help: update the action on `main` with a `fix(deps):` title, so that a new
+version is released.
 
 All source builds check out the exact `ext/FastNoise` gitlink recorded in the
 release commit, never upstream HEAD. `setup.py` and the Cython declarations
@@ -100,8 +103,8 @@ These live in GitHub, not in this repo. Renovate's automerge relies on them:
 
 - Ruleset `main`: changes go through PRs (no approval needed), no force pushes
   or deletion. `CI passed` and `Conventional PR title` are required from GitHub
-  Actions. The existing six wheel builds, sdist build, oldest-NumPy test and
-  zizmor checks remain required too. Repo admins can bypass it on a PR.
+  Actions; `CI passed` waits for every lint, build and test job. Repo admins can
+  bypass it on a PR.
 - Squash-merge PRs with their title as the commit subject so release-please
   sees the checked Conventional Commit title.
 - The LedFx automation app is installed for all org repositories with contents,
