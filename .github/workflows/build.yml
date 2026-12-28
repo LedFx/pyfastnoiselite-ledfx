@@ -24,10 +24,12 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  # On main a version-only release builds no wheels. Pull requests, tags, the
-  # weekly schedule and manual runs run everything. The merge queue runs less:
-  # lint and the Linux x86_64 and Windows wheels, whose tests cover every
-  # Python. The push to main of a commit it tested runs the rest.
+  # A release's version bump builds no wheels, on a pull request, in the merge
+  # queue or on main, and neither does a change to the changelog alone. Other
+  # pull requests, the weekly schedule, manual runs and every tag run
+  # everything. The merge queue runs less: lint and the Linux x86_64 and Windows
+  # wheels, whose tests cover every Python. The push to main of a commit it
+  # tested runs the rest.
   plan:
     name: Plan native wheels
     runs-on: ubuntu-latest
@@ -56,9 +58,9 @@ jobs:
           install_args: uv
           cache: false
       - id: wheels
-        uses: LedFx/release-ci/actions/plan@f95668c5d2394bf64c8084575a1596527c96ac23 # v0.4.4
+        uses: LedFx/release-ci/actions/plan@1bed663727b7594455291a8c983126d02c821aa5 # v0.6.0
       - id: version_scope
-        uses: LedFx/release-ci/actions/version-scope@f95668c5d2394bf64c8084575a1596527c96ac23 # v0.4.4
+        uses: LedFx/release-ci/actions/version-scope@1bed663727b7594455291a8c983126d02c821aa5 # v0.6.0
         with:
           package-name: pyfastnoiselite-ledfx
           simple-version-files: |
@@ -351,7 +353,7 @@ jobs:
         id: prepare
         env:
           GH_TOKEN: ${{ steps.release-token.outputs.token }}
-        uses: LedFx/release-ci/actions/release@f95668c5d2394bf64c8084575a1596527c96ac23 # v0.4.4
+        uses: LedFx/release-ci/actions/release@1bed663727b7594455291a8c983126d02c821aa5 # v0.6.0
         with:
           phase: prepare
           project: release-tools
@@ -370,7 +372,7 @@ jobs:
         id: upload
         env:
           GH_TOKEN: ${{ steps.release-token.outputs.token }}
-        uses: LedFx/release-ci/actions/release@f95668c5d2394bf64c8084575a1596527c96ac23 # v0.4.4
+        uses: LedFx/release-ci/actions/release@1bed663727b7594455291a8c983126d02c821aa5 # v0.6.0
         with:
           phase: check-upload
           project: release-tools
@@ -392,7 +394,7 @@ jobs:
       - name: Verify provenance and finalize existing GitHub draft
         env:
           GH_TOKEN: ${{ steps.release-token.outputs.token }}
-        uses: LedFx/release-ci/actions/release@f95668c5d2394bf64c8084575a1596527c96ac23 # v0.4.4
+        uses: LedFx/release-ci/actions/release@1bed663727b7594455291a8c983126d02c821aa5 # v0.6.0
         with:
           phase: finalize
           project: release-tools
