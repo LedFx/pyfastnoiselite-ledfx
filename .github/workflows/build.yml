@@ -5,6 +5,7 @@ on:
     branches: [main]
     tags: ["v*"]
   pull_request:
+  merge_group: # an entry of main's merge queue
   # Weekly run: wheel tests install the newest NumPy/pytest, so this catches
   # dependency drift between releases, and the lint job asks for new faults in
   # the actions.
@@ -15,20 +16,33 @@ on:
 permissions: {}
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  # Each push to main has a group of its own: a newer run replaces a waiting
+  # one, and after the merge queue it would not run that one's jobs.
+  group: >-
+    ${{ github.workflow }}-${{ github.ref }}-${{ github.event_name == 'push' &&
+    github.ref == 'refs/heads/main' && github.sha || '' }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  # On main a version-only release builds no wheels. Pull requests, tags, the
+  # weekly schedule and manual runs run everything. The merge queue runs less:
+  # lint and the Linux x86_64 and Windows wheels, whose tests cover every
+  # Python. The push to main of a commit it tested runs the rest.
   plan:
     name: Plan native wheels
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
+      actions: read # the merge queue's run on a commit pushed to main
       contents: read
     outputs:
-      matrix: ${{ steps.wheels.outputs.matrix }}
+      # One for each job, under the job's own name.
+      lint: ${{ steps.plan.outputs.lint }}
+      build_wheels: ${{ steps.plan.outputs.build_wheels }}
+      build_sdist: ${{ steps.plan.outputs.build_sdist }}
+      numpy_oldest: ${{ steps.plan.outputs.numpy_oldest }}
+      matrix: ${{ steps.plan.outputs.matrix }} # build_wheels
       wheel-plan: ${{ steps.wheels.outputs.wheel-plan }}
-      version_only: ${{ steps.version_scope.outputs.version-only }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -49,9 +63,55 @@ jobs:
           package-name: pyfastnoiselite-ledfx
           simple-version-files: |
             version.txt
+      - name: Plan the jobs
+        id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          EVENT: ${{ github.event_name }}
+          REF: ${{ github.ref }}
+          SHA: ${{ github.sha }}
+          MATRIX: ${{ steps.wheels.outputs.matrix }}
+          VERSION_ONLY: ${{ steps.version_scope.outputs.version-only }}
+        run: |
+          lint=true
+          build_wheels=true
+          [ "$VERSION_ONLY" != true ] || build_wheels=false # no answer means no
+          build_sdist=$build_wheels
+          numpy_oldest=$build_wheels
+          matrix=$MATRIX
+          # The wheels the merge queue builds.
+          queued='(.platform == "linux" and .arch == "x86_64") or (.platform == "windows" and .arch == "AMD64")'
 
+          if [[ "$EVENT" == merge_group ]]; then
+            build_sdist=false numpy_oldest=false
+            matrix=$(jq -c ".include |= map(select($queued))" <<< "$MATRIX")
+          elif [[ "$EVENT" == push && "$REF" == refs/heads/main ]]; then
+            # The queue's run on this very commit. Its "CI passed", not the
+            # run's conclusion: the queue merges as soon as that check is green.
+            queue_run=$(gh api -X GET "repos/$REPO/actions/workflows/build.yml/runs" -f head_sha="$SHA" -f event=merge_group \
+              --jq '.workflow_runs[0].id // empty') || queue_run=
+            if [ -n "$queue_run" ] && passed=$(gh api --paginate "repos/$REPO/actions/runs/$queue_run/jobs" \
+                  --jq '.jobs[] | select(.name == "CI passed" and .conclusion == "success") | .id') && [ -n "$passed" ]; then
+              echo "::notice::The merge queue tested this commit in run $queue_run"
+              # What it left out.
+              lint=false
+              matrix=$(jq -c ".include |= map(select(($queued) | not))" <<< "$MATRIX")
+            fi
+          fi
+
+          jobs=("lint=$lint" "build_wheels=$build_wheels" "build_sdist=$build_sdist"
+            "numpy_oldest=$numpy_oldest")
+          printf '%s\n' "${jobs[@]}" "matrix=$matrix" >> "$GITHUB_OUTPUT"
+          echo "### Plan: ${jobs[*]}" >> "$GITHUB_STEP_SUMMARY"
+
+  # Main after the merge queue skips lint and still builds, so the jobs that
+  # need it ask for its success, or that the plan left it out. Not !failure():
+  # a job that no runner took ends as cancelled.
   lint:
     name: Lint
+    needs: plan
+    if: needs.plan.outputs.lint == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -75,7 +135,10 @@ jobs:
 
   build_wheels:
     needs: [plan, lint]
-    if: needs.plan.outputs.version_only != 'true'
+    if: >-
+      !cancelled() &&
+      (needs.lint.result == 'success' || needs.plan.outputs.lint == 'false') &&
+      needs.plan.outputs.build_wheels == 'true'
     timeout-minutes: 120
     name: Build wheels on ${{ matrix.runner }} ${{ matrix.arch }}
     runs-on: ${{ matrix.runner }}
@@ -119,7 +182,10 @@ jobs:
 
   build_sdist:
     needs: [lint, plan]
-    if: needs.plan.outputs.version_only != 'true'
+    if: >-
+      !cancelled() &&
+      (needs.lint.result == 'success' || needs.plan.outputs.lint == 'false') &&
+      needs.plan.outputs.build_sdist == 'true'
     timeout-minutes: 30
     name: Build and test source distribution
     runs-on: ubuntu-latest
@@ -175,7 +241,10 @@ jobs:
   # with the oldest allowed NumPy.
   numpy_oldest:
     needs: [lint, plan]
-    if: needs.plan.outputs.version_only != 'true'
+    if: >-
+      !cancelled() &&
+      (needs.lint.result == 'success' || needs.plan.outputs.lint == 'false') &&
+      needs.plan.outputs.numpy_oldest == 'true'
     timeout-minutes: 30
     name: Test oldest supported NumPy
     runs-on: ubuntu-latest
@@ -207,6 +276,12 @@ jobs:
           uv run --no-project python -c "import numpy; print('numpy', numpy.__version__)"
           uv run --no-project pytest tests
 
+  # The one check branch protection requires. Every gating job belongs in
+  # needs and has a plan output of its own name; this check's name must never
+  # change.
+  #
+  # It compares each job with the plan, not only with "failure" and
+  # "cancelled": when no hosted runner takes a job, needs holds neither.
   ci-passed:
     name: CI passed
     if: always()
@@ -215,19 +290,21 @@ jobs:
     timeout-minutes: 5
     permissions: {}
     steps:
-      # Version-only release bumps legitimately skip the build/test jobs;
-      # anything else must have run and passed.
-      - name: Require native coverage unless the diff is release metadata
-        if: needs.plan.outputs.version_only != 'true'
+      - name: Fail unless every planned job succeeded
         env:
-          RESULTS: ${{ join(needs.*.result, ' ') }}
+          NEEDS: ${{ toJSON(needs) }}
         run: |
-          for result in $RESULTS; do
-            test "$result" = success || exit 1
-          done
-      - name: Require lint even for metadata-only changes
-        if: needs.lint.result != 'success'
-        run: exit 1
+          report=$(jq -r '
+            .plan.outputs as $plan
+            | to_entries[]
+            | (if $plan[.key] == "false" then "skipped" else "success" end) as $want
+            | "\(if .value.result == $want then "ok" else "BAD" end) \(.key): \(.value.result), expected \($want)"
+          ' <<< "$NEEDS")
+          echo "$report"
+          if grep -q '^BAD' <<< "$report"; then
+            echo "::error::A job this run planned did not succeed."
+            exit 1
+          fi
 
   publish-release:
     name: Publish verified package release
